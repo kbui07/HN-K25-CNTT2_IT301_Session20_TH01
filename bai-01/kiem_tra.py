@@ -92,93 +92,85 @@ def no_scan(func, *words):
         assert w not in src, f"không duyệt cả list ({w.strip()})"
 
 import random
-from phieu_qua import make_books, find_pair, find_many, add_book
-
-
-def brute(books, voucher):
-    for i in range(len(books)):
-        for j in range(i + 1, len(books)):
-            if books[i][2] + books[j][2] == voucher:
-                return True
-    return False
-
-
-def valid(books, voucher, pair):
-    if not brute(books, voucher):
-        return pair is None
-    return pair is not None and pair[0] is not pair[1] and pair[0] in books and pair[1] in books \
-        and books.index(pair[0]) <= books.index(pair[1]) and pair[0][2] + pair[1][2] == voucher
+import kho_trang_suc
+from kho_trang_suc import make_stock, check_code, find_item, insert_position, add_item
 
 
 def check_find():
-    books = make_books()
-    copy = list(books)
-    pair = find_pair(books, 200000)
-    assert pair == (books[0], books[3]), "phiếu 200.000đ: FH101 + FH104 (cặp gặp đầu tiên khi duyệt một lượt)"
-    assert find_pair(books, 170000) == (books[2], books[4]), "hai cuốn cùng giá 85.000đ là một cặp hợp lệ"
-    assert find_pair(books, 240000) is None, "chỉ có một cuốn 120.000đ: không ghép một cuốn với chính nó"
-    assert find_pair(books, 90000) is None, "45.000đ chỉ có một cuốn"
-    assert find_pair(books, 1000) is None and find_pair([], 200000) is None and find_pair(books[:1], 130000) is None
-    assert books == copy, "không sửa list sách"
-    rng = random.Random(22)
-    for _ in range(300):
-        bs = [("FH%03d" % k, "S", rng.randint(2, 20) * 5000) for k in range(rng.randint(0, 9))]
-        v = rng.randint(4, 40) * 5000
-        assert valid(bs, v, find_pair(bs, v)), (bs, v)
+    run_limited(_check_find, 10, "vòng lặp không dừng: kiểm tra cách cập nhật lo, hi")
 
 
-def check_many_add():
-    books = make_books()
-    res = find_many(books, " 200.000 ; 240000;;100000 ")
-    assert [v for v, _ in res] == [200000, 240000, 100000]
-    assert res[0][1] == (books[0], books[3]) and res[1][1] is None and res[2][1] is None
-    raises(ValueError, "Chưa nhập phiếu nào", lambda: find_many(books, " ; "))
-    raises(ValueError, "Phiếu thứ 2: Số tiền phải là số nguyên từ 1000 đến 5000000", lambda: find_many(books, "200000; abc"))
-    codes = {b[0] for b in books}
-    assert add_book(books, codes, " fh109 ", " Chí Phèo ", "120.000") == ("FH109", "Chí Phèo", 120000)
-    assert books[-1][0] == "FH109" and "FH109" in codes and len(books) == 9
-    assert find_pair(books, 240000) == (books[1], books[8]), "sách mới thêm phải được tính"
-    raises(ValueError, "Mã sách đã có: FH101", lambda: add_book(books, codes, "fh101", "x", "50000"))
-    raises(ValueError, "Mã sách đã có: FH109", lambda: add_book(books, codes, "FH109", "x", "50000"))
-    raises(ValueError, "Mã sách phải có dạng FH và 3 chữ số", lambda: add_book(books, codes, "FH12", "x", "50000"))
-    raises(ValueError, "Tên sách phải có từ 1 đến 40 ký tự", lambda: add_book(books, codes, "FH110", "  ", "50000"))
-    raises(ValueError, "Số tiền phải là số nguyên từ 1000 đến 5000000", lambda: add_book(books, codes, "FH110", "x", "500"))
-    assert len(books) == 9 and "FH110" not in codes, "dữ liệu sai thì không thêm"
+def _check_find():
+    items = make_stock()
+    copy = list(items)
+    assert find_item(items, "PNJ1017") == (3, 1)
+    assert find_item(items, "PNJ1003") == (0, 3), "mã đầu: (0, 3)"
+    assert find_item(items, "PNJ1030") == (6, 3), "mã cuối: (6, 3)"
+    for k, (code, _) in enumerate(items):
+        assert find_item(items, code)[0] == k
+    assert find_item(items, "PNJ1020") == (None, 3)
+    assert find_item(items, "PNJ1000") == (None, 3) and find_item(items, "PNJ1099") == (None, 3)
+    assert find_item([], "PNJ1003") == (None, 0)
+    assert find_item([("PNJ1003", "x")], "PNJ1003") == (0, 1)
+    assert items == copy, "không được sửa danh sách"
+    no_bisect(kho_trang_suc)
+    src = body_of(find_item)
+    assert " in " not in src and ".index(" not in src, "find_item phải tự tìm nhị phân, không dùng in, index()"
+
+
+def check_insert_add():
+    run_limited(_check_insert_add, 10, "vòng lặp không dừng: kiểm tra cách cập nhật lo, hi")
+
+
+def _check_insert_add():
+    items = make_stock()
+    assert [insert_position(items, c) for c in ("PNJ1000", "PNJ1003", "PNJ1020", "PNJ1030", "PNJ1099")] == [0, 0, 4, 6, 7]
+    assert insert_position([], "PNJ1003") == 0
+    assert check_code(" pnj1005 ") == "PNJ1005"
+    for bad in ("PNJ100", "PN10050", "PNJ10a5", "", "PNJ10055"):
+        raises(ValueError, "Mã sản phẩm phải có dạng PNJ và 4 chữ số", lambda: check_code(bad))
+    assert add_item(items, "pnj1020", " Đồng hồ nữ ") == ("PNJ1020", 4)
+    assert add_item(items, "PNJ1001", "Kiềng vàng") == ("PNJ1001", 0)
+    assert add_item(items, "PNJ1040", "Trâm cài") == ("PNJ1040", 9)
+    assert [c for c, _ in items] == sorted(c for c, _ in items) and len(items) == 10
+    raises(ValueError, "Mã sản phẩm đã có: PNJ1008", lambda: add_item(items, "pnj1008", "x"))
+    raises(ValueError, "Tên sản phẩm phải có từ 1 đến 30 ký tự", lambda: add_item(items, "PNJ1050", "   "))
+    raises(ValueError, "Tên sản phẩm phải có từ 1 đến 30 ký tự", lambda: add_item(items, "PNJ1050", "x" * 31))
+    assert len(items) == 10, "lỗi thì không được thêm"
+    empty = []
+    assert add_item(empty, "PNJ1005", "Nhẫn") == ("PNJ1005", 0)
 
 
 def check_big():
-    books = [("FH%06d" % k, "S", 1000 + 2 * k) for k in range(200000)]
-    assert run_limited(lambda: find_pair(books, 1001), 2, "200.000 cuốn phải xong trong 2 giây: chỉ duyệt một lượt, tra bằng từ điển") is None
-    pair = run_limited(lambda: find_pair(books, 1000 + 2 * 199998 + 1000 + 2 * 199999), 2, "200.000 cuốn phải xong trong 2 giây")
-    assert pair == (books[199998], books[199999])
+    rng = random.Random(20)
+    codes = sorted(rng.sample(range(10000), 9000))
+    items = [("PNJ%04d" % c, "SP") for c in codes]
+    where = {c: k for k, (c, _) in enumerate(items)}
+    queries = ["PNJ%04d" % rng.randrange(10000) for _ in range(20000)]
+
+    def run():
+        return [find_item(items, q) for q in queries]
+    res = run_limited(run, 2, "20.000 lần tra trên 9.000 mã phải xong trong 2 giây")
+    for q, (pos, steps) in zip(queries, res):
+        assert pos == where.get(q) and 1 <= steps <= 14, "tra sai hoặc quá nhiều lần xét"
 
 
 def check_cli():
     out = run_cli()
     appear_in_order(out, [
-        '8. FH108 | Lão Hạc | 115.000đ',
-        'Có 8 cuốn',
-        'Phiếu 200.000đ: FH101 Dế Mèn phiêu lưu ký + FH104 Đất rừng phương Nam',
-        'Phiếu 170.000đ: FH103 Số đỏ + FH105 Truyện Kiều',
-        'Phiếu 240.000đ: không có hai cuốn nào vừa đúng',
-        'Lỗi: Số tiền phải là số nguyên từ 1000 đến 5000000',
-        'Phiếu 200.000đ: FH101 Dế Mèn phiêu lưu ký + FH104 Đất rừng phương Nam',
-        'Phiếu 90.000đ: không có hai cuốn nào vừa đúng',
-        'Phiếu 100.000đ: không có hai cuốn nào vừa đúng',
-        'Lỗi: Phiếu thứ 2: Số tiền phải là số nguyên từ 1000 đến 5000000',
-        'Lỗi: Chưa nhập phiếu nào',
-        'Đã thêm FH109 | Chí Phèo | 120.000đ',
-        'Phiếu 240.000đ: FH102 Tuổi thơ dữ dội + FH109 Chí Phèo',
-        'Lỗi: Mã sách đã có: FH101',
-        'Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5.',
-        'Kho có 9 cuốn. Tạm biệt!',
+        "0. PNJ1003 | Nhẫn vàng 18K", "6. PNJ1030 | Vòng tay bạc",
+        "Tìm thấy PNJ1017 | Lắc tay vàng trắng ở vị trí 3 (1 lần xét)", "Tìm thấy PNJ1003 | Nhẫn vàng 18K ở vị trí 0 (3 lần xét)",
+        "Không có PNJ1020 (3 lần xét)", "Lỗi: Mã sản phẩm phải có dạng PNJ và 4 chữ số",
+        "Đã thêm PNJ1020 ở vị trí 4", "Lỗi: Mã sản phẩm đã có: PNJ1008", "Lỗi: Tên sản phẩm phải có từ 1 đến 30 ký tự",
+        "Đã thêm PNJ1001 ở vị trí 0", "Tìm thấy PNJ1020 | Đồng hồ nữ ở vị trí 5",
+        "Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 4.", "Kho có 9 sản phẩm. Tạm biệt!",
     ])
 
 
 CHECKS = [
-    ("Tìm hai cuốn: cùng giá, không ghép một cuốn với chính nó, không có cặp, kho rỗng", check_find),
-    ("Tìm cho nhiều phiếu, thêm sách và kiểm tra dữ liệu", check_many_add),
-    ("Kho 200.000 cuốn trong 2 giây", check_big),
+    ("Tra mã: đầu, cuối, giữa, không có, rỗng, số lần xét", check_find),
+    ("Vị trí chèn, thêm sản phẩm giữ đúng thứ tự, thông báo lỗi", check_insert_add),
+    ("20.000 lần tra trên 9.000 mã trong 2 giây", check_big),
     ("Chạy thử main.py theo kịch bản phím", check_cli),
 ]
 
@@ -187,31 +179,29 @@ CHECKS = [
 KEYS = [
     '1',
     '2',
-    '200000',
+    'PNJ1017',
     '2',
-    '170.000',
+    'pnj1003',
     '2',
-    '240000',
+    'PNJ1020',
     '2',
-    'abc',
+    'PNJ10',
     '3',
-    '200000; 90000; 100000',
+    'PNJ1020',
+    'Đồng hồ nữ',
     '3',
-    '200000; 12',
+    'pnj1008',
+    'Nhẫn bạc',
     '3',
-    ';',
-    '4',
-    'fh109',
-    'Chí Phèo',
-    '120000',
+    'PNJ1040',
+    '',
+    '3',
+    'PNJ1001',
+    'Kiềng vàng',
     '2',
-    '240000',
-    '4',
-    'FH101',
-    'Sách trùng',
-    '50000',
+    'PNJ1020',
     '9',
-    '5',
+    '4',
 ]
 
 

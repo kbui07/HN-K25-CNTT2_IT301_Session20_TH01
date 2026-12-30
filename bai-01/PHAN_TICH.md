@@ -1,55 +1,45 @@
-# Phân tích và thiết kế: ghép sách dùng hết phiếu quà tặng Fahasa
+# Phân tích và thiết kế: tra cứu kho trang sức PNJ
 
 ## 1. Input / Output
 
 | Chức năng | Dữ liệu nhập (kiểu) | Kết quả in ra khi hợp lệ | Thông báo trong các bẫy |
 |---|---|---|---|
-| Xem sách | Không có | Mỗi sách một dòng theo thứ tự kho, cuối cùng `Có n cuốn` | Kho rỗng vẫn in `Có 0 cuốn` |
-| Tìm một phiếu | Chuỗi số tiền nguyên, 1.000–5.000.000, có thể có dấu chấm phân cách | In cặp hợp lệ đầu tiên theo thứ tự kho hoặc thông báo không có cặp | Tiền không hợp lệ: `Số tiền phải là số nguyên từ 1000 đến 5000000` |
-| Tìm nhiều phiếu | Chuỗi tiền phân cách bằng `;` | Một dòng kết quả cho từng phiếu hợp lệ, theo thứ tự nhập | Chuỗi rỗng/toàn dấu `;`: `Chưa nhập phiếu nào`; phiếu sai: `Phiếu thứ k: <lỗi tiền>` và không trả kết quả một phần |
-| Thêm sách | Mã, tên, giá; mã được bỏ khoảng trắng và chuyển hoa, tên được bỏ khoảng trắng hai đầu | Thêm vào cuối kho, cập nhật tập mã và in sách vừa thêm | Mã sai/trùng, tên rỗng/quá 40 ký tự hoặc giá sai đều báo lỗi; kho và tập mã không đổi |
-| Thoát | Không có | `Kho có n cuốn. Tạm biệt!` rồi dừng | — |
-| Chọn menu | Chuỗi lựa chọn 1–5 | Chạy chức năng tương ứng | Khác 1–5: `Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5.` rồi hiện lại menu |
-
-Các hàm nghiệp vụ chỉ nhận tham số và trả dữ liệu hoặc ném `ValueError`, không đọc/in trực tiếp. `main` bắt lỗi từng thao tác để vòng lặp menu tiếp tục.
+| Xem kho | Không có | Mỗi sản phẩm: `vị trí. mã | tên`; vị trí bắt đầu từ 0 | Kho rỗng thì không có dòng sản phẩm |
+| Tra mã | Chuỗi mã sản phẩm | `Tìm thấy mã | tên ở vị trí i (k lần xét)` hoặc `Không có mã (k lần xét)` | Mã sai: `Lỗi: Mã sản phẩm phải có dạng PNJ và 4 chữ số`; kho rỗng trả không có với 0 lần xét; mã không tồn tại không gây lỗi |
+| Thêm sản phẩm | Mã và tên (chuỗi) | `Đã thêm mã ở vị trí i` | Mã sai như `PNJ10`: báo định dạng; mã trùng như `PNJ1008`: `Lỗi: Mã sản phẩm đã có: PNJ1008`; tên rỗng/toàn khoảng trắng hoặc dài hơn 30 ký tự: `Lỗi: Tên sản phẩm phải có từ 1 đến 30 ký tự`; không thay đổi kho khi lỗi |
+| Thoát | Không có | `Kho có n sản phẩm. Tạm biệt!` | — |
+| Chọn menu | Chuỗi nhập | Thực hiện lựa chọn 1–4 | Giá trị khác: `Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 4.` |
 
 ## 2. Luồng chương trình
 
-1. Tạo danh sách sách mẫu và tập mã sách hiện có.
-2. Hiện menu, đọc lựa chọn.
-3. Với lựa chọn 1, duyệt danh sách và in theo thứ tự; lựa chọn 2, kiểm tra tiền rồi gọi `find_pair`; lựa chọn 3, gọi `find_many` rồi in từng kết quả; lựa chọn 4, kiểm tra và thêm sách qua `add_book`.
-4. Bắt `ValueError` ở thao tác hiện tại, in `Lỗi: ...`, rồi quay lại menu. Lựa chọn 5 in số sách và kết thúc.
+Khởi tạo danh sách đã sắp xếp bằng `make_stock()`, sau đó lặp menu. Lựa chọn 1 in từng phần tử kèm chỉ số. Lựa chọn 2 chuẩn hóa và kiểm tra mã, tìm nhị phân rồi in tên/vị trí/số lần xét hoặc thông báo không có. Lựa chọn 3 kiểm tra mã và tên, tìm vị trí chèn nhị phân rồi chèn để giữ thứ tự. Lựa chọn 4 in số lượng và kết thúc. Lỗi dữ liệu được bắt tại menu và in với tiền tố `Lỗi: `; vòng lặp tiếp tục.
 
-Mã giả tìm cặp:
+## 3. Tìm kiếm nhị phân: giải thuật, lưu đồ, chạy tay
 
-```text
-seen = từ điển giá -> cuốn đầu tiên có giá đó
-cho mỗi book theo thứ tự kho:
-    needed = voucher - book.giá
-    nếu needed có trong seen: trả (seen[needed], book)
-    nếu book.giá chưa có trong seen: lưu book
-trả None
-```
+Chuẩn hóa mã bằng cách bỏ khoảng trắng hai đầu và viết hoa; mã hợp lệ có đúng dạng `PNJ` theo sau bởi 4 chữ số. Đặt `lo = 0`, `hi = n - 1`, `checks = 0`. Khi `lo <= hi`, tính `mid = (lo + hi) // 2`, tăng `checks` vì vừa xét `items[mid]`. Nếu mã tại giữa bằng mã cần tìm thì trả `(mid, checks)`. Nếu nhỏ hơn thì tìm nửa phải bằng `lo = mid + 1`; nếu lớn hơn thì tìm nửa trái bằng `hi = mid - 1`. Khi đoạn tìm kiếm rỗng, trả `(None, checks)`.
 
-## 3. Các bước và lưu đồ của find_pair; chạy tay phiếu 200.000đ
+Lưu đồ dạng chữ: Bắt đầu → thiết lập `lo`, `hi` → còn `lo <= hi`? Nếu không: trả không tìm thấy. Nếu có: tính `mid`, xét mã → bằng: trả vị trí; nhỏ hơn: tăng `lo`; lớn hơn: giảm `hi` → quay lại kiểm tra điều kiện.
 
-| Cuốn đang xét | Giá cần tìm | Đã có trong từ điển? | Từ điển sau bước |
-|---|---|---|---|
-| FH101, 65.000đ | 135.000đ | Chưa | {65.000: FH101} |
-| FH102, 120.000đ | 80.000đ | Chưa | {65.000: FH101, 120.000: FH102} |
-| FH103, 85.000đ | 115.000đ | Chưa | {65.000: FH101, 120.000: FH102, 85.000: FH103} |
-| FH104, 135.000đ | 65.000đ | Có: FH101 | Trả (FH101, FH104), dừng |
+Chạy tay trên kho mẫu (các khoảng là chỉ số đóng):
 
-Từ điển lưu giá cần tìm ở dạng `voucher - giá sách đang xét`. Khi nhiều sách có cùng giá, chỉ giữ cuốn xuất hiện đầu tiên; điều này vẫn đủ vì cần tìm bất kỳ cặp hợp lệ và bảo toàn thứ tự kho.
+| Mã tra | Bước | `lo` | `hi` | `mid` | Mã tại giữa / kết quả |
+|---|---:|---:|---:|---:|---|
+| PNJ1003 | 1 | 0 | 6 | 3 | PNJ1017 > PNJ1003, `hi = 2` |
+| | 2 | 0 | 2 | 1 | PNJ1008 > PNJ1003, `hi = 0` |
+| | 3 | 0 | 0 | 0 | PNJ1003: tìm thấy vị trí 0 |
+| PNJ1030 | 1 | 0 | 6 | 3 | PNJ1017 < PNJ1030, `lo = 4` |
+| | 2 | 4 | 6 | 5 | PNJ1026 < PNJ1030, `lo = 6` |
+| | 3 | 6 | 6 | 6 | PNJ1030: tìm thấy vị trí 6 |
+| PNJ1020 | 1 | 0 | 6 | 3 | PNJ1017 < PNJ1020, `lo = 4` |
+| | 2 | 4 | 6 | 5 | PNJ1026 > PNJ1020, `hi = 4` |
+| | 3 | 4 | 4 | 4 | PNJ1021 > PNJ1020, `hi = 3`; đoạn rỗng |
 
-## 4. Tra trước, ghi sau; hai cuốn cùng giá
+Vị trí chèn cũng dùng tìm kiếm nhị phân, trên khoảng nửa mở `[lo, hi)`: nếu mã giữa nhỏ hơn mã mới thì dịch `lo` sang phải, còn lại dịch `hi` về `mid`. Kết quả `lo` là vị trí chèn đầu tiên phù hợp.
 
-Nếu ghi giá sách hiện tại vào từ điển trước khi tra, sách FH102 giá 120.000đ có thể tự khớp với phần bù 120.000đ của phiếu 240.000đ. Tra trước rồi mới ghi đảm bảo sách đang xét chưa nằm trong từ điển; duyệt hết kho chỉ trả `None` khi không có hai cuốn khác nhau.
+## 4. Vì sao `lo <= hi`; vì sao vòng lặp dừng
 
-Với phiếu 170.000đ, khi xét FH105 giá 85.000đ, từ điển đã có FH103 giá 85.000đ. Phần bù 85.000đ tìm thấy FH103, nên trả FH103 + FH105. Hai cuốn khác nhau dù giá bằng nhau.
+Trong tìm kiếm trên đoạn đóng `[lo, hi]`, khi chỉ còn một phần tử thì `lo == hi` và phần tử đó vẫn phải được xét. Dùng `lo < hi` sẽ bỏ qua trường hợp này, nên có thể bỏ sót mã đầu hoặc mã cuối. Mỗi vòng lặp loại bỏ `mid` cùng một nửa đoạn còn lại: hoặc `lo` tăng ít nhất 1, hoặc `hi` giảm ít nhất 1. Vì đoạn hữu hạn và không thể tăng `lo`/giảm `hi` vô hạn, cuối cùng `lo > hi` và vòng lặp dừng. Với danh sách rỗng, ban đầu `hi = -1`, nên không có lần xét nào.
 
-## 5. Số cặp của vét cạn và Big-O
+## 5. Số lần xét nhiều nhất và Big-O
 
-Vét cạn thử mọi cặp chỉ số `i < j`, có `n(n-1)/2` cặp (8 sách là 28 cặp; 200.000 sách là 19.999.900.000 cặp). Thời gian là O(n²), bộ nhớ phụ O(1) nếu chỉ giữ cặp đang xét.
-
-Giải pháp bảng băm duyệt tối đa n sách, mỗi lần tra/lưu có thời gian trung bình O(1), nên thời gian trung bình O(n); trường hợp xấu do va chạm có thể cao hơn. Từ điển giữ tối đa một mục cho mỗi mức giá, bộ nhớ phụ O(n). Danh sách sách không bị sắp xếp hay sửa đổi. Với 200.000 sách, một lượt tuyến tính phù hợp với giới hạn thời gian yêu cầu.
+Mỗi lần xét, độ dài đoạn còn lại giảm xấp xỉ một nửa. Số lần xét tối đa là `floor(log2(n)) + 1` với `n > 0` (và 0 khi `n = 0`), tương đương `O(log n)`; với 9.000 mã tối đa 14 lần. Tìm vị trí chèn cũng mất `O(log n)`. Tuy nhiên chèn vào list có thể phải dời tối đa `n` phần tử, nên phần chèn là `O(n)` và tổng thao tác thêm là `O(n)`; bộ nhớ phụ trợ tìm kiếm là `O(1)`.
